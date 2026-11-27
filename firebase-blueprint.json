@@ -1,0 +1,636 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Single-user profile and financial preferences for Ambaan.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "enum": ["AED", "INR", "USD", "EUR", "GBP", "SAR"]
+        },
+        "dateFormat": {
+          "type": "string",
+          "enum": ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"]
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light", "system"]
+        },
+        "emailAlertsEnabled": {
+          "type": "boolean"
+        },
+        "upcomingAlertDays": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "defaultCurrency",
+        "dateFormat",
+        "theme",
+        "emailAlertsEnabled",
+        "upcomingAlertDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Financial account with configurable opening balance in minor units.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["bank", "cash", "wallet", "credit", "other"]
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["AED", "INR", "USD", "EUR", "GBP", "SAR"]
+        },
+        "openingBalanceMinor": {
+          "type": "integer"
+        },
+        "openingDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "type",
+        "currency",
+        "openingBalanceMinor",
+        "openingDate",
+        "description",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Income or expense category.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["expense", "income"]
+        },
+        "color": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "isSystem": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "kind",
+        "color",
+        "isSystem",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Immutable-first financial ledger entry stored in minor units.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "income",
+            "expense",
+            "lending",
+            "borrowing",
+            "repayment_received",
+            "repayment_made",
+            "transfer_in",
+            "transfer_out",
+            "adjustment"
+          ]
+        },
+        "amountMinor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["AED", "INR", "USD", "EUR", "GBP", "SAR"]
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "categoryName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "transactionDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "relatedDebtId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "relatedTransferId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "isReversed": {
+          "type": "boolean"
+        },
+        "reversedByTxId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "amountMinor",
+        "currency",
+        "accountId",
+        "categoryId",
+        "categoryName",
+        "description",
+        "transactionDate",
+        "paymentMethod",
+        "notes",
+        "relatedDebtId",
+        "relatedTransferId",
+        "isReversed",
+        "reversedByTxId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Debt": {
+      "title": "Debt",
+      "description": "Receivable (money lent) or payable (money borrowed) with promised repayment tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["receivable", "payable"]
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "personContact": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "originalAmountMinor": {
+          "type": "integer"
+        },
+        "outstandingAmountMinor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["AED", "INR", "USD", "EUR", "GBP", "SAR"]
+        },
+        "borrowDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "promisedReturnDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "partially_paid", "paid"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "type",
+        "personName",
+        "personContact",
+        "originalAmountMinor",
+        "outstandingAmountMinor",
+        "currency",
+        "borrowDate",
+        "promisedReturnDate",
+        "accountId",
+        "description",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DebtRepayment": {
+      "title": "DebtRepayment",
+      "description": "Partial or full settlement payment recorded against a debt.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "debtId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "debtType": {
+          "type": "string",
+          "enum": ["receivable", "payable"]
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "amountMinor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["AED", "INR", "USD", "EUR", "GBP", "SAR"]
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repaymentDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "transactionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "debtId",
+        "debtType",
+        "personName",
+        "amountMinor",
+        "currency",
+        "accountId",
+        "repaymentDate",
+        "notes",
+        "transactionId",
+        "createdAt"
+      ]
+    },
+    "Transfer": {
+      "title": "Transfer",
+      "description": "Internal transfer between user accounts that does not affect income or expenses.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromAccountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toAccountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amountMinor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["AED", "INR", "USD", "EUR", "GBP", "SAR"]
+        },
+        "transferDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fromAccountId",
+        "toAccountId",
+        "amountMinor",
+        "currency",
+        "transferDate",
+        "description",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Personal financial note or follow-up reminder.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "reminderDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "reminderDone": {
+          "type": "boolean"
+        },
+        "relatedDebtId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "relatedAccountId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "content",
+        "category",
+        "isPinned",
+        "reminderDate",
+        "reminderDone",
+        "relatedDebtId",
+        "relatedAccountId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AlertLog": {
+      "title": "AlertLog",
+      "description": "Audit log of Gmail debt and reminder alert emails dispatched with user confirmation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "alertType": {
+          "type": "string",
+          "enum": ["overdue_debt", "upcoming_repayment", "reminder", "digest"]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "gmailMessageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "recipientEmail",
+        "alertType",
+        "subject",
+        "itemCount",
+        "gmailMessageId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Single-user profile and settings document restricted strictly to abinabrahamcs@gmail.com."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Financial accounts owned by the authenticated user."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Expense and income categories owned by the user."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Centralized financial ledger entries."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/Debt" },
+      "description": "Receivables and payables tracked by the user."
+    },
+    "/users/{userId}/debt_repayments/{repaymentId}": {
+      "schema": { "$ref": "#/entities/DebtRepayment" },
+      "description": "Partial and full repayments linked to debts."
+    },
+    "/users/{userId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/Transfer" },
+      "description": "Transfers between user-owned accounts."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "Personal financial notes and reminders."
+    },
+    "/users/{userId}/alert_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AlertLog" },
+      "description": "Audit trail of sent Gmail alerts."
+    }
+  }
+}

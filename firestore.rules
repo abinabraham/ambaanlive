@@ -1,0 +1,595 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string
+        && id.size() <= 128
+        && (id == '' || id.matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isValidDateStr(d) {
+      return d is string
+        && d.size() == 10
+        && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidOptionalDateStr(d) {
+      return d is string
+        && (d == '' || (d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
+    }
+
+    function isValidCurrency(c) {
+      return c in ['AED', 'INR', 'USD', 'EUR', 'GBP', 'SAR'];
+    }
+
+    // Single-User Security Gate locked strictly to verified abinabrahamcs@gmail.com
+    function isAuthorizedOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'abinabrahamcs@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthorizedOwner() && request.auth.uid == userId;
+    }
+
+    function userProfileExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function accountExists(userId, accountId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/accounts/$(accountId));
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'email', 'defaultCurrency', 'dateFormat',
+          'theme', 'emailAlertsEnabled', 'upcomingAlertDays', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'defaultCurrency', 'dateFormat',
+          'theme', 'emailAlertsEnabled', 'upcomingAlertDays', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.email == 'abinabrahamcs@gmail.com'
+        && isValidCurrency(data.defaultCurrency)
+        && data.dateFormat in ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD']
+        && data.theme in ['dark', 'light', 'system']
+        && data.emailAlertsEnabled is bool
+        && data.upcomingAlertDays is int && data.upcomingAlertDays >= 1 && data.upcomingAlertDays <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccount(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'type', 'currency', 'openingBalanceMinor',
+          'openingDate', 'description', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'type', 'currency', 'openingBalanceMinor',
+          'openingDate', 'description', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.type in ['bank', 'cash', 'wallet', 'credit', 'other']
+        && isValidCurrency(data.currency)
+        && data.openingBalanceMinor is int
+        && data.openingBalanceMinor >= -100000000000 && data.openingBalanceMinor <= 100000000000
+        && isValidDateStr(data.openingDate)
+        && data.description is string && data.description.size() <= 300
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'kind', 'color', 'isSystem', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'kind', 'color', 'isSystem', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.kind in ['expense', 'income']
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 20
+        && data.isSystem is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'type', 'amountMinor', 'currency', 'accountId',
+          'categoryId', 'categoryName', 'description', 'transactionDate',
+          'paymentMethod', 'notes', 'relatedDebtId', 'relatedTransferId',
+          'isReversed', 'reversedByTxId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'type', 'amountMinor', 'currency', 'accountId',
+          'categoryId', 'categoryName', 'description', 'transactionDate',
+          'paymentMethod', 'notes', 'relatedDebtId', 'relatedTransferId',
+          'isReversed', 'reversedByTxId', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.type in [
+          'income', 'expense', 'lending', 'borrowing',
+          'repayment_received', 'repayment_made',
+          'transfer_in', 'transfer_out', 'adjustment'
+        ]
+        && data.amountMinor is int && data.amountMinor > 0 && data.amountMinor <= 100000000000
+        && isValidCurrency(data.currency)
+        && isValidId(data.accountId)
+        && isValidOptionalId(data.categoryId)
+        && data.categoryName is string && data.categoryName.size() <= 80
+        && data.description is string && data.description.size() <= 200
+        && isValidDateStr(data.transactionDate)
+        && data.paymentMethod is string && data.paymentMethod.size() <= 40
+        && data.notes is string && data.notes.size() <= 500
+        && isValidOptionalId(data.relatedDebtId)
+        && isValidOptionalId(data.relatedTransferId)
+        && data.isReversed is bool
+        && isValidOptionalId(data.reversedByTxId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDebt(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'type', 'personName', 'personContact',
+          'originalAmountMinor', 'outstandingAmountMinor', 'currency',
+          'borrowDate', 'promisedReturnDate', 'accountId',
+          'description', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'type', 'personName', 'personContact',
+          'originalAmountMinor', 'outstandingAmountMinor', 'currency',
+          'borrowDate', 'promisedReturnDate', 'accountId',
+          'description', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.type in ['receivable', 'payable']
+        && data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 100
+        && data.personContact is string && data.personContact.size() <= 120
+        && data.originalAmountMinor is int && data.originalAmountMinor > 0 && data.originalAmountMinor <= 100000000000
+        && data.outstandingAmountMinor is int && data.outstandingAmountMinor >= 0 && data.outstandingAmountMinor <= data.originalAmountMinor
+        && isValidCurrency(data.currency)
+        && isValidDateStr(data.borrowDate)
+        && isValidDateStr(data.promisedReturnDate)
+        && isValidId(data.accountId)
+        && data.description is string && data.description.size() <= 200
+        && data.notes is string && data.notes.size() <= 500
+        && data.status in ['active', 'partially_paid', 'paid']
+        && (
+          (data.status == 'paid' && data.outstandingAmountMinor == 0) ||
+          (data.status == 'active' && data.outstandingAmountMinor == data.originalAmountMinor) ||
+          (data.status == 'partially_paid' && data.outstandingAmountMinor > 0 && data.outstandingAmountMinor < data.originalAmountMinor)
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDebtRepayment(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'debtId', 'debtType', 'personName', 'amountMinor',
+          'currency', 'accountId', 'repaymentDate', 'notes', 'transactionId', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'debtId', 'debtType', 'personName', 'amountMinor',
+          'currency', 'accountId', 'repaymentDate', 'notes', 'transactionId', 'createdAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.debtId)
+        && data.debtType in ['receivable', 'payable']
+        && data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 100
+        && data.amountMinor is int && data.amountMinor > 0 && data.amountMinor <= 100000000000
+        && isValidCurrency(data.currency)
+        && isValidId(data.accountId)
+        && isValidDateStr(data.repaymentDate)
+        && data.notes is string && data.notes.size() <= 500
+        && isValidId(data.transactionId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTransfer(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'fromAccountId', 'toAccountId', 'amountMinor',
+          'currency', 'transferDate', 'description', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fromAccountId', 'toAccountId', 'amountMinor',
+          'currency', 'transferDate', 'description', 'notes', 'createdAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.fromAccountId)
+        && isValidId(data.toAccountId)
+        && data.fromAccountId != data.toAccountId
+        && data.amountMinor is int && data.amountMinor > 0 && data.amountMinor <= 100000000000
+        && isValidCurrency(data.currency)
+        && isValidDateStr(data.transferDate)
+        && data.description is string && data.description.size() <= 200
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNote(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'content', 'category', 'isPinned',
+          'reminderDate', 'reminderDone', 'relatedDebtId', 'relatedAccountId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'content', 'category', 'isPinned',
+          'reminderDate', 'reminderDone', 'relatedDebtId', 'relatedAccountId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.content is string && data.content.size() <= 2000
+        && data.category is string && data.category.size() <= 50
+        && data.isPinned is bool
+        && isValidOptionalDateStr(data.reminderDate)
+        && data.reminderDone is bool
+        && isValidOptionalId(data.relatedDebtId)
+        && isValidOptionalId(data.relatedAccountId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'recipientEmail', 'alertType', 'subject',
+          'itemCount', 'gmailMessageId', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'recipientEmail', 'alertType', 'subject',
+          'itemCount', 'gmailMessageId', 'createdAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 150
+        && data.recipientEmail == 'abinabrahamcs@gmail.com'
+        && data.alertType in ['overdue_debt', 'upcoming_repayment', 'reminder', 'digest']
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 500
+        && data.gmailMessageId is string && data.gmailMessageId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'defaultCurrency', 'dateFormat', 'theme',
+          'emailAlertsEnabled', 'upcomingAlertDays', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Accounts
+      match /accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(accountId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(accountId)
+          && isValidAccount(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(accountId)
+          && isValidAccount(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId)
+          && (
+            // Action: Update account metadata or opening balance
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'type', 'currency', 'openingBalanceMinor', 'openingDate', 'description', 'isActive', 'updatedAt'
+            ])
+            ||
+            // Action: Archive / Toggle active status
+            incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt'])
+          );
+
+        allow delete: if false;
+      }
+
+      // Categories
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'updatedAt']);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && existing().ownerId == request.auth.uid
+          && existing().isSystem == false;
+      }
+
+      // Transactions / Ledger
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().isReversed == false
+          && incoming().reversedByTxId == ''
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId)
+          && accountExists(userId, incoming().accountId)
+          && (incoming().relatedDebtId == '' || existsAfter(/databases/$(database)/documents/users/$(userId)/debts/$(incoming().relatedDebtId)))
+          && (incoming().relatedTransferId == '' || existsAfter(/databases/$(database)/documents/users/$(userId)/transfers/$(incoming().relatedTransferId)));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().isReversed == false
+          && userProfileExists(userId)
+          && accountExists(userId, incoming().accountId)
+          && (
+            // Action: Edit standard income/expense transaction details
+            (
+              existing().type in ['income', 'expense']
+              && incoming().type == existing().type
+              && incoming().isReversed == false
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'amountMinor', 'currency', 'accountId', 'categoryId', 'categoryName',
+                'description', 'transactionDate', 'paymentMethod', 'notes', 'updatedAt'
+              ])
+            )
+            ||
+            // Action: Auditable Reversal (terminal state lock + atomic reversal reference)
+            (
+              incoming().isReversed == true
+              && isValidId(incoming().reversedByTxId)
+              && existsAfter(/databases/$(database)/documents/users/$(userId)/transactions/$(incoming().reversedByTxId))
+              && incoming().diff(existing()).affectedKeys().hasOnly(['isReversed', 'reversedByTxId', 'updatedAt'])
+            )
+          );
+
+        allow delete: if false;
+      }
+
+      // Debts (Receivables & Payables)
+      match /debts/{debtId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(debtId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(debtId)
+          && isValidDebt(incoming(), userId)
+          && incoming().status == 'active'
+          && incoming().outstandingAmountMinor == incoming().originalAmountMinor
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId)
+          && accountExists(userId, incoming().accountId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(debtId)
+          && isValidDebt(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().type == existing().type
+          && incoming().originalAmountMinor == existing().originalAmountMinor
+          && incoming().currency == existing().currency
+          && incoming().accountId == existing().accountId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'paid'
+          && userProfileExists(userId)
+          && (
+            // Action: Record repayment (reduces outstanding amount and advances status)
+            (
+              incoming().outstandingAmountMinor < existing().outstandingAmountMinor
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'outstandingAmountMinor', 'status', 'updatedAt'
+              ])
+            )
+            ||
+            // Action: Reschedule promised return date or update contact/notes
+            (
+              incoming().outstandingAmountMinor == existing().outstandingAmountMinor
+              && incoming().status == existing().status
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'personName', 'personContact', 'promisedReturnDate', 'description', 'notes', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if false;
+      }
+
+      // Debt Repayments (Immutable Audit Trail)
+      match /debt_repayments/{repaymentId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(repaymentId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(repaymentId)
+          && isValidDebtRepayment(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userProfileExists(userId)
+          && accountExists(userId, incoming().accountId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/debts/$(incoming().debtId))
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/transactions/$(incoming().transactionId));
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Account Transfers (Immutable Audit Trail)
+      match /transfers/{transferId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(transferId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(transferId)
+          && isValidTransfer(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userProfileExists(userId)
+          && accountExists(userId, incoming().fromAccountId)
+          && accountExists(userId, incoming().toAccountId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Personal Financial Notes & Reminders
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(noteId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId)
+          && (
+            // Action: Edit full note / reminder
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'content', 'category', 'isPinned', 'reminderDate',
+              'reminderDone', 'relatedDebtId', 'relatedAccountId', 'updatedAt'
+            ])
+            ||
+            // Action: Toggle pin
+            incoming().diff(existing()).affectedKeys().hasOnly(['isPinned', 'updatedAt'])
+            ||
+            // Action: Toggle reminder completion
+            incoming().diff(existing()).affectedKeys().hasOnly(['reminderDone', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Gmail Alert Audit Logs (Immutable Append-Only)
+      match /alert_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidAlertLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userProfileExists(userId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
